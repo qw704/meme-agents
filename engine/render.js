@@ -1,10 +1,54 @@
 // Canvas 渲染器: 程序化视差背景 + 实体 + 粒子 + 飘字 + 伤害特效。
 // 画布世界坐标以玩家为中心; 背景三层不同速度滚动。
-// 无限地图: 每 600px 一个格子, 按坐标哈希确定性生成「热梗地标」——走过的地方永远一致
 import { drawCharacter, drawEnemy, drawBoss, drawOrb, shadow, starfield } from './sprites.js';
-import { landmarkAt, landmarksNear } from './render.js';
 
 const TAU = Math.PI * 2;
+
+// 无限地图: 每 600px 一个格子, 按坐标哈希确定性生成「热梗地标」——走过的地方永远一致
+const LANDMARK_CELL = 600;
+const LANDMARK_NAMES = [
+  ['弹幕广场', '💬'], ['鬼畜区', '🎭'], ['生活区', '🍜'], ['游戏区', '🎮'], ['知识区', '📖'],
+  ['动画区', '🎬'], ['音乐区', '🎵'], ['舞蹈区', '💃'], ['美食区', '🍲'], ['科技区', '🔬'],
+  ['数码区', '📱'], ['评论区', '🗨️'], ['三连神殿', '🔗'], ['充电基地', '🔋'], ['梗博物馆', '🏛️'],
+  ['热搜榜', '🔥'], ['二创工坊', '✂️'], ['鬼畜音频', '🎚️'], ['一键守护', '🛡️'], ['币厂', '🪙'],
+];
+
+function hash2(x, y) {
+  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/// 某格子里的地标 (没有则 null)。确定性: 同一坐标永远是同一个地标。
+export function landmarkAt(cx, cy) {
+  if (hash2(cx, cy) > 0.34) return null;
+  const pick = LANDMARK_NAMES[Math.floor(hash2(cx + 91, cy + 57) * LANDMARK_NAMES.length) % LANDMARK_NAMES.length];
+  const angle = hash2(cx + 13, cy + 29) * Math.PI * 2;
+  const dist = 90 + hash2(cx + 7, cy + 3) * 300;
+  return {
+    x: cx * LANDMARK_CELL + Math.cos(angle) * dist,
+    y: cy * LANDMARK_CELL + Math.sin(angle) * dist,
+    name: pick[0],
+    emoji: pick[1],
+    size: 0.8 + hash2(cx + 5, cy + 11) * 0.9,
+  };
+}
+
+/// 视野内的地标列表 (小地图与背景共用)
+export function landmarksNear(x, y, radius, out = []) {
+  out.length = 0;
+  const cx0 = Math.floor((x - radius) / LANDMARK_CELL);
+  const cx1 = Math.floor((x + radius) / LANDMARK_CELL);
+  const cy0 = Math.floor((y - radius) / LANDMARK_CELL);
+  const cy1 = Math.floor((y + radius) / LANDMARK_CELL);
+  for (let cx = cx0; cx <= cx1; cx++) {
+    for (let cy = cy0; cy <= cy1; cy++) {
+      const mark = landmarkAt(cx, cy);
+      if (mark) out.push(mark);
+    }
+  }
+  return out;
+}
 
 const IMAGE_SOURCES = {
   // OpenGameArt CC0: Technopeasant 的眼球簇 (opengameart.org/content/eyeball-boss)
@@ -228,7 +272,7 @@ export class Renderer {
       ctx.globalAlpha = 0.18 + progress * 0.2;
       ctx.fillStyle = m.color;
       ctx.beginPath();
-      ctx.arc(m.x, m.y, m.r, 0);
+      ctx.arc(m.x, m.y, m.r, 0, TAU);
       ctx.fill();
       ctx.restore();
     }
@@ -574,8 +618,17 @@ function rr2(ctx, x, y, w, h, r) {
   ctx.arcTo(x + w, y, x + w, y + h, r);
   ctx.arcTo(x + w, y + h, x, y + h, r);
   ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x, y, r);
-  ctx.arcTo(x, y, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function rr(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
 
