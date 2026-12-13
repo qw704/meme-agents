@@ -1,0 +1,14 @@
+{
+  "name": {
+    "zh-Hans": "热梗特工队",
+    "zh-Hant": "熱梗特工隊",
+    "en": "Meme Shell Agents"
+  },
+  "icon": "🥚",
+  "color": "#7C5CFF",
+  "description": {
+    "zh-Hans": "类吸血鬼幸存者的二次元肉鸽生存射击: AI导演控场、敌人神经进化、B站热梗词条",
+    "zh-Hant": "類吸血鬼倖存者的二次元肉鴿生存射擊: AI導演控場、敵人神經進化、B站熱梗詞條",
+    "en": "Anime roguelike survival shooter with an RL director, evolving enemies and Bilibili hot memes"
+  }
+}
