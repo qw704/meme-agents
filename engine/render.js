@@ -1,54 +1,10 @@
 // Canvas 渲染器: 程序化视差背景 + 实体 + 粒子 + 飘字 + 伤害特效。
 // 画布世界坐标以玩家为中心; 背景三层不同速度滚动。
+// 无限地图: 每 600px 一个格子, 按坐标哈希确定性生成「热梗地标」——走过的地方永远一致
 import { drawCharacter, drawEnemy, drawBoss, drawOrb, shadow, starfield } from './sprites.js';
+import { landmarkAt, landmarksNear } from './render.js';
 
 const TAU = Math.PI * 2;
-
-// 无限地图: 每 600px 一个格子, 按坐标哈希确定性生成「热梗地标」——走过的地方永远一致
-const LANDMARK_CELL = 600;
-const LANDMARK_NAMES = [
-  ['弹幕广场', '💬'], ['鬼畜区', '🎭'], ['生活区', '🍜'], ['游戏区', '🎮'], ['知识区', '📖'],
-  ['动画区', '🎬'], ['音乐区', '🎵'], ['舞蹈区', '💃'], ['美食区', '🍲'], ['科技区', '🔬'],
-  ['数码区', '📱'], ['评论区', '🗨️'], ['三连神殿', '🔗'], ['充电基地', '🔋'], ['梗博物馆', '🏛️'],
-  ['热搜榜', '🔥'], ['二创工坊', '✂️'], ['鬼畜音频', '🎚️'], ['一键守护', '🛡️'], ['币厂', '🪙'],
-];
-
-function hash2(x, y) {
-  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-/// 某格子里的地标 (没有则 null)。确定性: 同一坐标永远是同一个地标。
-export function landmarkAt(cx, cy) {
-  if (hash2(cx, cy) > 0.34) return null;
-  const pick = LANDMARK_NAMES[Math.floor(hash2(cx + 91, cy + 57) * LANDMARK_NAMES.length) % LANDMARK_NAMES.length];
-  const angle = hash2(cx + 13, cy + 29) * Math.PI * 2;
-  const dist = 90 + hash2(cx + 7, cy + 3) * 300;
-  return {
-    x: cx * LANDMARK_CELL + Math.cos(angle) * dist,
-    y: cy * LANDMARK_CELL + Math.sin(angle) * dist,
-    name: pick[0],
-    emoji: pick[1],
-    size: 0.8 + hash2(cx + 5, cy + 11) * 0.9,
-  };
-}
-
-/// 视野内的地标列表 (小地图与背景共用)
-export function landmarksNear(x, y, radius, out = []) {
-  out.length = 0;
-  const cx0 = Math.floor((x - radius) / LANDMARK_CELL);
-  const cx1 = Math.floor((x + radius) / LANDMARK_CELL);
-  const cy0 = Math.floor((y - radius) / LANDMARK_CELL);
-  const cy1 = Math.floor((y + radius) / LANDMARK_CELL);
-  for (let cx = cx0; cx <= cx1; cx++) {
-    for (let cy = cy0; cy <= cy1; cy++) {
-      const mark = landmarkAt(cx, cy);
-      if (mark) out.push(mark);
-    }
-  }
-  return out;
-}
 
 const IMAGE_SOURCES = {
   // OpenGameArt CC0: Technopeasant 的眼球簇 (opengameart.org/content/eyeball-boss)
@@ -475,3 +431,155 @@ export class Renderer {
       ctx.restore();
     }
   }
+
+  drawBullets(ctx, game) {
+    for (const b of game.bullets) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      if (b.kind === 'boomerang') {
+        ctx.rotate(Math.atan2(b.dy, b.dx) + game.time * 8);
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.moveTo(0, -10);
+        ctx.lineTo(10, 0);
+        ctx.lineTo(0, 10);
+        ctx.lineTo(-10, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      } else if (b.kind === 'danmu') {
+        // 热路径: 不用 shadowBlur, 靠颜色亮度表现弹幕
+        if (b.text) {
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = 'rgba(10,20,40,0.85)';
+          ctx.strokeText(b.text, 0, 4);
+          ctx.fillStyle = '#E1F5FE';
+          ctx.fillText(b.text, 0, 4);
+        } else {
+          ctx.fillStyle = b.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, b.size * 0.6, 0, TAU);
+          ctx.fill();
+        }
+      } else if (b.kind === 'shard') {
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.lineTo(4, 4);
+        ctx.lineTo(-4, 4);
+        ctx.closePath();
+        ctx.fill();
+      } else if (b.kind === 'beam') {
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 4;
+        ctx.shadowColor = b.color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-b.dx * 16, -b.dy * 16);
+        ctx.stroke();
+      } else {
+        ctx.rotate(Math.atan2(b.dy, b.dx));
+        ctx.font = `${b.size + 4}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const icon = b.kind === 'split' ? '🐶' : b.kind === 'homing' ? '🌶️' : '✨';
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(10,20,40,0.8)';
+        ctx.strokeText(icon, 0, 0);
+        ctx.fillStyle = b.color;
+        ctx.fillText(icon, 0, 0);
+        ctx.textBaseline = 'alphabetic';
+      }
+      ctx.restore();
+    }
+  }
+
+  drawEnemyBullets(ctx, game) {
+    for (const b of game.enemyBullets) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.fillStyle = '#FF5252';
+      ctx.shadowColor = '#FF5252';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(0, 0, b.r, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  drawParticles(ctx, game) {
+    const q = this.quality;
+    for (const particle of game.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+      ctx.fillStyle = particle.color;
+      if (particle.shape === 'burst') {
+        ctx.translate(particle.x, particle.y);
+        ctx.rotate(particle.life * 6);
+        ctx.fillRect(-particle.size / 2, -particle.size / 2, particle.size, particle.size);
+      } else {
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size * q, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  drawFloaters(ctx, game) {
+    for (const f of game.floaters) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, f.life * 1.4));
+      ctx.font = `bold ${f.size}px -apple-system, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(20,16,40,0.85)';
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+      ctx.restore();
+    }
+  }
+
+  drawVignette(ctx, game) {
+    const p = game.player;
+    const s = game.computeStats();
+    const hpFrac = p.hp / s.maxHp;
+    ctx.save();
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (hpFrac < 0.35) {
+      const grad = ctx.createRadialGradient(this.width / 2, this.height / 2, this.height * 0.32, this.width / 2, this.height / 2, this.height * 0.72);
+      grad.addColorStop(0, 'rgba(255,0,60,0)');
+      grad.addColorStop(1, `rgba(255,0,60,${(0.35 - hpFrac) * 1.4})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
+    ctx.restore();
+  }
+}
+
+function p_scroll(renderer, game, factor) {
+  return (game.player.x * factor) ;
+}
+
+function rr2(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x, y, r);
+  ctx.arcTo(x, y, x, y, r);
+  ctx.closePath();
+}
+
+// 敌人精灵参数 (与 content/enemies.js 保持一致即可)
+import { ENEMIES } from '../content/enemies.js';
+const ENEMY_SPRITE = Object.fromEntries(Object.entries(ENEMIES).map(([k, v]) => [k, v.sprite]));
+const FALLBACK = { shape: 'blob', color: '#888', accent: '#CCC', eyes: 'spiral' };
