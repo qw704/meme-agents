@@ -19,25 +19,25 @@ const game = new Game({
 });
 let cardsShown = 0;
 // 简单「自动玩家」: 沿李萨如曲线走位, 躲避最近的敌群方向
-for (let i = 0; i < 490 * 60 && !game.over; i++) {
-  const t = i / 60;
-  let mx = Math.cos(t * 0.9);
-  let my = Math.sin(t * 1.3);
-  // 朝远离最近敌人的方向偏一点
-  let nearest = null;
-  let bestD = 1e9;
+for (let i = 0; i < 540 * 60 && !game.over; i++) {
+  const t = game.time;
+  // 与 numbers-test 相同的风筝 AI (普通玩家的合理基准)
+  let rx = 0;
+  let ry = 0;
   for (const e of game.enemies) {
-    const d = (e.x - game.player.x) ** 2 + (e.y - game.player.y) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      nearest = e;
+    const dx = game.player.x - e.x;
+    const dy = game.player.y - e.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < 210 * 210 && d2 > 1) {
+      const w = 1 / d2;
+      rx += (dx / Math.sqrt(d2)) * w;
+      ry += (dy / Math.sqrt(d2)) * w;
     }
   }
-  if (nearest && bestD < 130 * 130) {
-    mx = (game.player.x - nearest.x) / 100;
-    my = (game.player.y - nearest.y) / 100;
-  }
-  game.update(1 / 60, { x: mx, y: my });
+  let mx = Math.cos(t * 0.9) * 0.35 + rx * 2600;
+  let my = Math.sin(t * 1.3) * 0.35 + ry * 2600;
+  const mag = Math.hypot(mx, my) || 1;
+  game.update(1 / 60, { x: mx / mag, y: my / mag });
   if (game.pendingLevel) {
     const cards = game.offerCards();
     if (cards.length) {
@@ -49,6 +49,6 @@ for (let i = 0; i < 490 * 60 && !game.over; i++) {
     cardsShown++;
   }
 }
-console.log(`结果: ${game.victory ? '通关' : game.over ? '死亡' : '超时'} @ ${Math.floor(game.time)}s | 等级 ${game.level} | 击杀 ${game.kills} | 武器 ${game.player.weapons.length} | 被动 ${Object.keys(game.player.passives).filter((k) => game.player.passives[k] > 0).length} | 升级次数 ${cardsShown}`);
+console.log(`结果: ${game.victory ? '通关' : game.over ? '死亡' : '超时'} @ ${Math.floor(game.time)}s | 等级 ${game.level} | 击杀 ${game.kills} | 武器 ${game.player.weapons.length} | 被动 ${Object.keys(game.player.passives).filter((k) => game.player.passives[k] > 0).length} | Boss ${game.bossKilled.join(',') || '无'}`);
 const s = game.computeStats();
 console.log(`属性: hp ${s.maxHp.toFixed(0)} atk ${s.atk.toFixed(2)} area ${s.area.toFixed(2)} cd ${s.cooldown.toFixed(2)} 武器列表: ${game.player.weapons.map((w) => `${w.id}${w.evolved ? '★' : w.level}`).join(', ')}`);
