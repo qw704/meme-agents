@@ -1,0 +1,6 @@
+.build/
+.build-previous/
+node_modules/
+.DS_Store
+art/anime-sheet*.png
+audio-assets/sfx/
