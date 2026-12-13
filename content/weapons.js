@@ -7,7 +7,7 @@ export const WEAPONS = {
   sanlian: {
     name: '一键三连', emoji: '🔗', behavior: 'orbit', maxLevel: 8, evolveAt: 5,
     desc: '点赞·投币·收藏三星环绕护体',
-    stat: (j) => ({ count: 2 + Math.floor(j / 2), radius: 58 + j * 6, damage: 11 + j * 4.6, speed: 2.6, cooldown: 0, area: 1 }),
+    stat: (j) => ({ count: 2 + Math.floor(j / 2), radius: 62 + j * 6, damage: 13.5 + j * 4.8, speed: 2.6, cooldown: 0, area: 1 }),
   },
   danmu: {
     name: '弹幕幕布', emoji: '💬', behavior: 'spread', maxLevel: 8, evolveAt: 5,
