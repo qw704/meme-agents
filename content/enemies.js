@@ -38,12 +38,12 @@ export const ENEMIES = {
 
 export const BOSSES = {
   janitor: {
-    name: '锁评·风纪委员', emoji: '🧹', hp: 2600, speed: 1.9, damage: 26, radius: 46, xp: 60, color: '#4FC3F7',
+    name: '锁评·风纪委员', emoji: '🧹', hp: 2200, speed: 1.9, damage: 22, radius: 46, xp: 60, color: '#4FC3F7',
     sprite: { shape: 'monitor', color: '#4FC3F7', accent: '#E3F2FD', trim: '#1565C0' },
     attacks: { ring: 3.4, adds: 6.5, sweep: 5.2 },
   },
   hotking: {
-    name: '热榜之主', emoji: '👑', hp: 6400, speed: 2.15, damage: 32, radius: 58, xp: 200, color: '#FF7043',
+    name: '热榜之主', emoji: '👑', hp: 4600, speed: 2.15, damage: 28, radius: 58, xp: 200, color: '#FF7043',
     sprite: { shape: 'throne', color: '#FF7043', accent: '#FFE0B2', trim: '#BF360C' },
     attacks: { ring: 2.4, adds: 5.0, sweep: 4.2 },
   },
@@ -54,7 +54,8 @@ export function enemyStats(type, minute) {
   const base = ENEMIES[type];
   const m = scale(minute);
   return {
-    hp: base.hp * m * m * 0.9,
+    // 血量 = 基础 × 成长² × 随时间线性补强: 8 分钟时水军约 90, 不会一刀秒但也不能无视
+    hp: base.hp * m * m * (0.9 + minute * 0.09),
     speed: Math.min(base.speed * 60 * (1 + minute * 0.012), base.speed * 90),
     damage: base.damage * (1 + minute * 0.085),
     xp: base.xp,
